@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-base: '/practice-5-1/',
+base: '/practice-5-2/',
 })
