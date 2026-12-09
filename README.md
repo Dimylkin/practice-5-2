@@ -30,7 +30,7 @@
 # Подставьте адрес собственного форка вместо YOUR_LOGIN
 git clone https://github.com/YOUR_LOGIN/practice-5-2.git
 cd practice-5-2
-npm ci
+npm install
 npm test
 ```
 
