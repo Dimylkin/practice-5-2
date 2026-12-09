@@ -21,7 +21,32 @@ describe('Асинхронная загрузка', () => {
     ]);
   });
 
-  // Задание 1: добавьте самостоятельный тест по требованиям README.
+  it('повторяет загрузку только после явного запуска', async () => {
+    const states: AsyncState<Book[]>[] = [];
+    const source: BookSource = {
+      load: vi.fn<() => Promise<Book[]>>()
+        .mockRejectedValueOnce(new Error('Источник недоступен'))
+        .mockResolvedValueOnce([book]),
+    };
+
+    await expect(initApp(source, state => states.push(state))).resolves.toBeUndefined();
+
+    expect(source.load).toHaveBeenCalledTimes(1);
+    expect(states).toEqual([
+      { status: 'loading' },
+      { status: 'error', message: 'Сбой сети. Не удалось загрузить книги.' },
+    ]);
+
+    await expect(initApp(source, state => states.push(state))).resolves.toBeUndefined();
+
+    expect(source.load).toHaveBeenCalledTimes(2);
+    expect(states).toEqual([
+      { status: 'loading' },
+      { status: 'error', message: 'Сбой сети. Не удалось загрузить книги.' },
+      { status: 'loading' },
+      { status: 'success', data: [book] },
+    ]);
+  });
 });
 
 describe('Временное сообщение', () => {
@@ -42,6 +67,57 @@ describe('Временное сообщение', () => {
     expect(texts).toEqual(['Ошибка A', '']);
   });
 
-  // Задание 2: добавьте собственные тесты, руководствуясь контрактом README.
-  // Не меняйте тесты-образцы. Сначала запускайте свои тесты на исходном модуле.
+  it('сохраняет сообщение до конца заданного интервала', () => {
+    vi.useFakeTimers();
+    const texts: string[] = [];
+    const message = createTemporaryMessage(1000, text => texts.push(text));
+
+    message.show(new Error('Ошибка A'));
+    vi.advanceTimersByTime(999);
+    expect(texts).toEqual(['Ошибка A']);
+
+    vi.advanceTimersByTime(1);
+    expect(texts).toEqual(['Ошибка A', '']);
+  });
+
+  it('даёт новому сообщению полный интервал показа', () => {
+    vi.useFakeTimers();
+    const texts: string[] = [];
+    const message = createTemporaryMessage(1000, text => texts.push(text));
+
+    message.show(new Error('Ошибка A'));
+    vi.advanceTimersByTime(700);
+    message.show(new Error('Ошибка B'));
+
+    vi.advanceTimersByTime(300);
+    expect(texts).toEqual(['Ошибка A', 'Ошибка B']);
+
+    vi.advanceTimersByTime(699);
+    expect(texts).toEqual(['Ошибка A', 'Ошибка B']);
+
+    vi.advanceTimersByTime(1);
+    expect(texts).toEqual(['Ошибка A', 'Ошибка B', '']);
+  });
+
+  it('показывает заданный текст для неизвестной ошибки', () => {
+    const texts: string[] = [];
+    const message = createTemporaryMessage(1000, text => texts.push(text));
+
+    message.show('не Error');
+
+    expect(texts).toEqual(['Неизвестная ошибка']);
+  });
+
+  it('очищает сообщение вручную и отменяет таймер', () => {
+    vi.useFakeTimers();
+    const texts: string[] = [];
+    const message = createTemporaryMessage(1000, text => texts.push(text));
+
+    message.show(new Error('Ошибка A'));
+    message.clear();
+    expect(texts).toEqual(['Ошибка A', '']);
+
+    vi.advanceTimersByTime(1000);
+    expect(texts).toEqual(['Ошибка A', '']);
+  });
 });
